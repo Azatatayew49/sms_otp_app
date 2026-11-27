@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:open_file/open_file.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import '../core/i18n.dart';
 
 // Self-hosted in-app updates (no Play Store). The backend serves one APK list per
 // app: GET <api>/releases/<app>/version/ (public) and a resumable download.
@@ -117,7 +118,7 @@ Future<void> downloadAndInstall(
         // A damaged or mixed-up file ("package appears to be invalid"): never
         // resume onto it or open it again — start this download from zero.
         await file.delete();
-        if (attempt == maxAttempts) throw Exception('The download was damaged. Try again.');
+        if (attempt == maxAttempts) throw Exception(tr('The download was damaged. Try again.'));
         continue;
       }
       final result = await OpenFile.open(file.path, type: _apkMimeType);
@@ -200,6 +201,6 @@ Future<void> _downloadResuming(
   }
 
   if (total > 0 && received < total) {
-    throw DioException(requestOptions: response.requestOptions, error: 'Download stopped early');
+    throw DioException(requestOptions: response.requestOptions, error: tr('Download stopped early'));
   }
 }

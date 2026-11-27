@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/update_service.dart';
+import '../core/i18n.dart';
 
 // "A new version is available" pop-up, shown as often as admins chose in the staff
 // app (every launch, once a day, once a week, never). Identical in every Ak Ulag app.
@@ -65,7 +66,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       if (e is DioException && CancelToken.isCancel(e)) {
         setState(() => _downloading = false);
       } else {
-        setState(() { _downloading = false; _error = 'Download failed. Check the internet and try again.'; });
+        setState(() { _downloading = false; _error = tr('Download failed. Check the internet and try again.'); });
       }
     }
   }
@@ -74,9 +75,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       icon: const Icon(Icons.system_update, size: 36),
-      title: const Text('Update available'),
+      title: Text(tr('Update available')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Version ${widget.update.versionName} is ready. Update now to get the latest fixes.'),
+        Text(tr('Version {0} is ready. Update now to get the latest fixes.', [widget.update.versionName])),
         if (_downloading) ...[
           const SizedBox(height: 16),
           LinearProgressIndicator(value: _progress > 0 ? _progress : null),
@@ -92,10 +93,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             _cancel?.cancel();
             Navigator.of(context).pop();
           },
-          child: Text(_downloading ? 'Cancel' : 'Later'),
+          child: Text(_downloading ? tr('Cancel') : tr('Later')),
         ),
         if (!_downloading)
-          FilledButton(onPressed: _install, child: const Text('Update')),
+          FilledButton(onPressed: _install, child: Text(tr('Update'))),
       ],
     );
   }

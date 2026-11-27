@@ -12,6 +12,7 @@ import 'package:another_telephony/telephony.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'account.dart';
+import '../core/i18n.dart';
 
 const kPrefUrl = 'gateway_url';
 // A fresh install talks to the production server without any setup.
@@ -39,6 +40,7 @@ const _notifId = 1;
 @pragma('vm:entry-point')
 Future<void> onServiceStart(ServiceInstance service) async {
   DartPluginRegistrant.ensureInitialized();
+  await Lang.load();
 
   final prefs = await SharedPreferences.getInstance();
 
@@ -46,8 +48,8 @@ Future<void> onServiceStart(ServiceInstance service) async {
   if (service is AndroidServiceInstance) {
     service.setAsForegroundService();
     service.setForegroundNotificationInfo(
-      title: 'SMS Gateway',
-      content: 'Connecting…',
+      title: tr('SMS Gateway'),
+      content: tr('Connecting…'),
     );
   }
 
@@ -70,13 +72,13 @@ Future<void> onServiceStart(ServiceInstance service) async {
 
   /// The admin's on/off switch, as the notification and the app show it.
   String switchText() => enabled()
-      ? 'ON · sending login codes as "${name()}"'
-      : 'OFF · turned off by an admin, no codes are sent';
+      ? tr('ON · sending login codes as "{0}"', [name()])
+      : tr('OFF · turned off by an admin, no codes are sent');
 
   Future<void> updateNotif(String text) async {
     if (service is AndroidServiceInstance) {
       service.setForegroundNotificationInfo(
-        title: 'SMS Gateway',
+        title: tr('SMS Gateway'),
         content: text,
       );
     }
@@ -90,7 +92,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
       'online': online,
       'sim': prefs.getString(kPrefSimLabel) ?? '',
     });
-    await updateNotif(online ? switchText() : 'Not connected');
+    await updateNotif(online ? switchText() : tr('Not connected'));
   }
 
   Future<void> signedOut(String message) async {
@@ -134,12 +136,12 @@ Future<void> onServiceStart(ServiceInstance service) async {
   Future<void> saveSim(dynamic id) async {
     final sim = id is int ? id : -1;
     await prefs.setInt(kPrefSimId, sim);
-    var label = 'Phone default SIM';
+    var label = tr('Phone default SIM');
     if (sim >= 0) {
       final match = (await listSims()).where((s) => s['id'] == sim);
       label = match.isEmpty
-          ? 'Chosen SIM (not found)'
-          : 'SIM ${(match.first['slot'] as int? ?? 0) + 1} · ${match.first['carrier'] ?? match.first['name'] ?? ''}';
+          ? tr('Chosen SIM (not found)')
+          : tr('SIM {0} · {1}', [(match.first['slot'] as int? ?? 0) + 1, match.first['carrier'] ?? match.first['name'] ?? '']);
     }
     await prefs.setString(kPrefSimLabel, label);
   }
@@ -181,7 +183,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
             // Handed to the carrier: that is success for monitoring purposes.
             sendAck(smsId, 'sent');
             logLocal(true);
-            await updateNotif('Last SMS to $phone');
+            await updateNotif(tr('Last SMS to {0}', [phone]));
           } else if (status == SendStatus.DELIVERED && seq == sendSeq) {
             // Only while no later SMS replaced the listener: then it is surely ours.
             sendAck(smsId, 'delivered');
@@ -190,16 +192,16 @@ Future<void> onServiceStart(ServiceInstance service) async {
       // Without SMS permission the plugin can't ask for it from this background
       // isolate and never answers; report that instead of waiting forever.
       ).timeout(const Duration(seconds: 30),
-          onTimeout: () => throw 'No answer from Android. Is SMS permission granted?');
+          onTimeout: () => throw tr('No answer from Android. Is SMS permission granted?'));
       // No "sent" in time (no signal, no credit…): move on; the server retries the
       // code on another phone.
       await handed.future.timeout(const Duration(seconds: 15), onTimeout: () {
-        logLocal(false, 'Not sent within 15 s');
+        logLocal(false, tr('Not sent within 15 s'));
       });
     } catch (e) {
       sendAck(smsId, 'failed', e.toString());
       logLocal(false, e.toString());
-      await updateNotif('SMS exception: $e');
+      await updateNotif(tr('SMS exception: {0}', [e]));
     }
   }
 
@@ -239,7 +241,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
     } on PlatformException catch (e) {
       report = {'type': 'balance', 'code': kBalanceUssd, 'error': e.message ?? e.code};
     } on TimeoutException {
-      report = {'type': 'balance', 'code': kBalanceUssd, 'error': 'No reply from the network'};
+      report = {'type': 'balance', 'code': kBalanceUssd, 'error': tr('No reply from the network')};
     } catch (e) {
       report = {'type': 'balance', 'code': kBalanceUssd, 'error': e.toString()};
     }
@@ -266,12 +268,12 @@ Future<void> onServiceStart(ServiceInstance service) async {
     final url = prefs.getString(kPrefUrl) ?? kDefaultUrl;
     final token = prefs.getString(kPrefAuthToken) ?? '';
     if (token.isEmpty) {
-      await signedOut('Not signed in. Open the app and sign in.');
+      await signedOut(tr('Not signed in. Open the app and sign in.'));
       return;
     }
 
     try {
-      await updateNotif('Connecting…');
+      await updateNotif(tr('Connecting…'));
       final base = Uri.parse(url.replaceFirst(RegExp(r'^http'), 'ws'));
       final uri = base.replace(
         path: '/ws/sms-gateway/',
@@ -343,11 +345,11 @@ Future<void> onServiceStart(ServiceInstance service) async {
                 await prefs.setString(kPrefDeviceName, data['name'] as String? ?? name());
                 await publishState(online: true);
               case 'signed_out':
-                await signedOut(data['message'] as String? ?? 'Signed out.');
+                await signedOut(data['message'] as String? ?? tr('Signed out.'));
               case 'check_balance':
                 checkBalanceIfDue(force: true);
               case 'error':
-                await updateNotif(data['message'] as String? ?? 'Server error');
+                await updateNotif(data['message'] as String? ?? tr('Server error'));
             }
           } catch (_) {}
         },
@@ -355,29 +357,29 @@ Future<void> onServiceStart(ServiceInstance service) async {
           if (gen != generation) return;
           final code = ch.closeCode;
           if (code == 4001) {
-            if (running) await signedOut('Signed out. Sign in again.');
+            if (running) await signedOut(tr('Signed out. Sign in again.'));
             return;
           }
           if (code == 4003) {
             running = false;
-            await updateNotif('Rejected by the server. Update the app.');
+            await updateNotif(tr('Rejected by the server. Update the app.'));
             return;
           }
           service.invoke('state', {'name': name(), 'enabled': enabled(), 'online': false});
-          await updateNotif('Disconnected. Reconnecting…');
+          await updateNotif(tr('Disconnected. Reconnecting…'));
           scheduleReconnect(gen);
         },
         onError: (_) async {
           if (gen != generation) return;
           service.invoke('state', {'name': name(), 'enabled': enabled(), 'online': false});
-          await updateNotif('Error. Reconnecting…');
+          await updateNotif(tr('Error. Reconnecting…'));
           scheduleReconnect(gen);
         },
       );
     } catch (e) {
       if (gen != generation) return;
       service.invoke('state', {'name': name(), 'enabled': enabled(), 'online': false});
-      await updateNotif('Connection failed. Retrying…');
+      await updateNotif(tr('Connection failed. Retrying…'));
       scheduleReconnect(gen);
     }
   }
@@ -419,10 +421,10 @@ class GatewayService {
 
   static Future<void> initialize() async {
     // Notification channel for foreground service
-    const androidChannel = AndroidNotificationChannel(
+    final androidChannel = AndroidNotificationChannel(
       _notifChannelId,
-      'SMS Gateway Service',
-      description: 'Keeps the SMS OTP gateway running',
+      tr('SMS Gateway Service'),
+      description: tr('Keeps the SMS OTP gateway running'),
       importance: Importance.low,
     );
     final plugin = FlutterLocalNotificationsPlugin();
@@ -437,8 +439,8 @@ class GatewayService {
         autoStart: true,
         isForegroundMode: true,
         notificationChannelId: _notifChannelId,
-        initialNotificationTitle: 'SMS Gateway',
-        initialNotificationContent: 'Starting…',
+        initialNotificationTitle: tr('SMS Gateway'),
+        initialNotificationContent: tr('Starting…'),
         foregroundServiceNotificationId: _notifId,
       ),
       iosConfiguration: IosConfiguration(autoStart: false),

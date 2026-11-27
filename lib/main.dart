@@ -5,9 +5,11 @@ import 'screens/login_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/account.dart';
 import 'services/gateway_service.dart';
+import 'core/i18n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Lang.load();
   await Account.migrateServerUrl();
   await GatewayService.initialize();
   final signedIn = await Account.signedIn();
@@ -23,9 +25,12 @@ class SmsOtpApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ak Ulag SMS Gateway',
+      title: tr('Ak Ulag SMS Gateway'),
       debugShowCheckedModeBanner: false,
       theme: buildBrandTheme(),
+      locale: Lang.locale,
+      supportedLocales: Lang.supportedLocales,
+      localizationsDelegates: Lang.delegates,
       initialRoute: signedIn ? '/' : '/login',
       routes: {
         '/': (_) => const HomeScreen(),

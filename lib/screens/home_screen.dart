@@ -6,6 +6,7 @@ import '../services/gateway_service.dart';
 import 'login_screen.dart';
 import '../services/account.dart';
 import '../widgets/update_popup.dart';
+import '../core/i18n.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,7 +16,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String _status = 'Initializing…';
+  String _status = tr('Initializing…');
   bool _running = false;
   // From the server: the name an admin gave this phone and the admin's on/off switch.
   String _name = '';
@@ -55,8 +56,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final granted = await telephony.requestPhoneAndSmsPermissions ?? false;
     if (!granted && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('SMS permission is required to send messages.'),
+        SnackBar(
+          content: Text(tr('SMS permission is required to send messages.')),
           backgroundColor: Colors.red,
         ),
       );
@@ -111,13 +112,13 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _running = false;
         _online = false;
-        _status = 'Stopped.';
+        _status = tr('Stopped.');
       });
     } else {
       await GatewayService.start();
       setState(() {
         _running = true;
-        _status = 'Starting…';
+        _status = tr('Starting…');
       });
     }
   }
@@ -128,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ak Ulag SMS Gateway'),
+        title: Text(tr('Ak Ulag SMS Gateway')),
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
         actions: [
@@ -166,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _running ? 'Gateway Running' : 'Gateway Stopped',
+                            _running ? tr('Gateway Running') : tr('Gateway Stopped'),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: _running
@@ -192,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ElevatedButton.icon(
               onPressed: _toggle,
               icon: Icon(_running ? Icons.stop : Icons.play_arrow),
-              label: Text(_running ? 'Stop Gateway' : 'Start Gateway'),
+              label: Text(_running ? tr('Stop Gateway') : tr('Start Gateway')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _running ? Colors.red : Colors.green,
                 foregroundColor: Colors.white,
@@ -201,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'SMS Log',
+              tr('SMS Log'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const Divider(),
@@ -209,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _log.isEmpty
                   ? Center(
                       child: Text(
-                        'No SMS sent yet.',
+                        tr('No SMS sent yet.'),
                         style: TextStyle(color: Colors.grey.shade500),
                       ),
                     )
@@ -274,7 +275,7 @@ class _SwitchCard extends StatelessWidget {
             const Icon(Icons.smartphone, color: Brand.textTertiary),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(name.isEmpty ? 'This phone' : name,
+              child: Text(name.isEmpty ? tr('This phone') : name,
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             ),
             Container(
@@ -286,8 +287,8 @@ class _SwitchCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Text(
-            enabled ? 'Turned on by an admin: this phone sends login codes.'
-                    : 'Turned off by an admin: no login codes are sent from this phone until an admin turns it on.',
+            enabled ? tr('Turned on by an admin: this phone sends login codes.')
+                    : tr('Turned off by an admin: no login codes are sent from this phone until an admin turns it on.'),
             style: TextStyle(color: enabled ? Brand.success : Brand.textSecondary),
           ),
           if (sim.isNotEmpty) ...[
@@ -295,7 +296,7 @@ class _SwitchCard extends StatelessWidget {
             Row(children: [
               const Icon(Icons.sim_card_outlined, size: 16, color: Brand.textTertiary),
               const SizedBox(width: 4),
-              Text('Sends from: $sim (chosen by an admin)',
+              Text(tr('Sends from: {0} (chosen by an admin)', [sim]),
                   style: const TextStyle(fontSize: 12, color: Brand.textSecondary)),
             ]),
           ],

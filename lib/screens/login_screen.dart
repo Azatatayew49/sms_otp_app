@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/brand.dart';
 import '../services/account.dart';
 import '../services/gateway_service.dart';
+import '../core/i18n.dart';
 
 /// Login and password come from an admin (staff app → More → SMS phone accounts).
 class LoginScreen extends StatefulWidget {
@@ -36,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _signIn() async {
     if (_login.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'Enter the login and password.');
+      setState(() => _error = tr('Enter the login and password.'));
       return;
     }
     setState(() {
@@ -64,17 +65,18 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Align(alignment: Alignment.topRight, child: LanguageSwitch(compact: true)),
                 const Icon(Icons.sms_outlined, size: 56, color: Brand.amber),
                 const SizedBox(height: 12),
-                const Text('Ak Ulag SMS Gateway',
+                Text(tr('Ak Ulag SMS Gateway'),
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
-                const Text('Sign in with the login an admin gave you.',
+                Text(tr('Sign in with the login an admin gave you.'),
                     textAlign: TextAlign.center, style: TextStyle(color: Brand.textTertiary)),
                 const SizedBox(height: 28),
                 TextField(
                   controller: _login,
-                  decoration: const InputDecoration(labelText: 'Login', prefixIcon: Icon(Icons.person_outline)),
+                  decoration: InputDecoration(labelText: tr('Login'), prefixIcon: Icon(Icons.person_outline)),
                   autocorrect: false,
                   textInputAction: TextInputAction.next,
                 ),
@@ -83,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _password,
                   obscureText: _hide,
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: tr('Password'),
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -102,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                   child: _busy
                       ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Sign in'),
+                      : Text(tr('Sign in')),
                 ),
                 const SizedBox(height: 8),
               ]),

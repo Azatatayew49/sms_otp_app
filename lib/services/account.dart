@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'gateway_service.dart';
+import '../core/i18n.dart';
 
 /// Sign-in with a login and password an admin created in the staff app. The token
 /// stays valid until this phone signs out (or an admin removes the account).
@@ -75,8 +76,8 @@ class Account {
       await prefs.setBool(kPrefEnabled, d['enabled'] as bool);
     } on DioException catch (e) {
       final data = e.response?.data;
-      if (data is Map && data['detail'] != null) throw data['detail'].toString();
-      throw 'Cannot reach the server. Check the internet connection and the server address.';
+      if (data is Map && data['detail'] != null) throw tr(data['detail'].toString());
+      throw tr('Cannot reach the server. Check the internet connection and the server address.');
     }
   }
 

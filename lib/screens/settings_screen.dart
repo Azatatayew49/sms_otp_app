@@ -5,6 +5,7 @@ import '../core/brand.dart';
 import '../services/account.dart';
 import '../services/gateway_service.dart';
 import '../widgets/update_tile.dart';
+import '../core/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -39,11 +40,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text('This phone stops sending login codes until someone signs in again.'),
+        title: Text(tr('Sign out?')),
+        content: Text(tr('This phone stops sending login codes until someone signs in again.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sign out')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Sign out'))),
         ],
       ),
     );
@@ -63,20 +64,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(tr('Settings')),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          row(Icons.person_outline, 'Signed in as', _login),
-          row(Icons.smartphone, 'Phone name (set by an admin)', _name),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(children: [
+              const Icon(Icons.translate),
+              const SizedBox(width: 16),
+              Expanded(child: Text(tr('Language'))),
+              const LanguageSwitch(compact: true),
+            ]),
+          ),
+          row(Icons.person_outline, tr('Signed in as'), _login),
+          row(Icons.smartphone, tr('Phone name (set by an admin)'), _name),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _signOut,
             icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
+            label: Text(tr('Sign out')),
             style: OutlinedButton.styleFrom(
               foregroundColor: Brand.error,
               padding: const EdgeInsets.symmetric(vertical: 14),

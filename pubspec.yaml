@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   web_socket_channel: ^3.0.1
   # Vendored with a fix for Android 11 and older (see packages/another_telephony,
   # SmsController.getSmsManager); upstream 0.4.1 fails to send on those phones.
