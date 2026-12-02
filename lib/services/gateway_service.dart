@@ -65,13 +65,27 @@ Future<void> onServiceStart(ServiceInstance service) async {
   Future<void> Function()? connectRef;
   DateTime lastPong = DateTime.now();
   var version = '';
+  // Why the SIM can't send now ('' = fine), checked with every heartbeat.
+  var cellProblem = '';
   var model = '';
 
   String name() => prefs.getString(kPrefDeviceName) ?? '';
   bool enabled() => prefs.getBool(kPrefEnabled) ?? false;
 
+  /// What a cellular problem means, for people.
+  String cellText(String problem) => switch (problem) {
+        'airplane' => tr('Airplane mode is on'),
+        'no_sim' => tr('No SIM card'),
+        'sim_locked' => tr('The SIM card is locked (PIN)'),
+        'sim_error' => tr('The SIM card cannot be read'),
+        'no_service' => tr('No mobile network'),
+        _ => '',
+      };
+
   /// The admin's on/off switch, as the notification and the app show it.
-  String switchText() => enabled()
+  String switchText() => cellProblem.isNotEmpty
+      ? tr('{0}: SMS cannot be sent from this phone. Wi-Fi does not help: SMS need the mobile network.', [cellText(cellProblem)])
+      : enabled()
       ? tr('ON · sending login codes as "{0}"', [name()])
       : tr('OFF · turned off by an admin, no codes are sent');
 
@@ -91,6 +105,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
       'enabled': enabled(),
       'online': online,
       'sim': prefs.getString(kPrefSimLabel) ?? '',
+      'cell': cellText(cellProblem),
     });
     await updateNotif(online ? switchText() : tr('Not connected'));
   }
@@ -144,6 +159,27 @@ Future<void> onServiceStart(ServiceInstance service) async {
           : tr('SIM {0} · {1}', [(match.first['slot'] as int? ?? 0) + 1, match.first['carrier'] ?? match.first['name'] ?? '']);
     }
     await prefs.setString(kPrefSimLabel, label);
+  }
+
+  /// The SMS SIM's network state: {ok, problem, signal, operator}; {} if unknown.
+  Future<Map<String, dynamic>> cellInfo() async {
+    try {
+      final r = await _ussd.invokeMethod<Map>('cellular', {'sub_id': simId()});
+      return r == null ? {} : Map<String, dynamic>.from(r);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Checks the network; tells the app and the notification when it changes.
+  Future<Map<String, dynamic>> checkCell() async {
+    final cell = await cellInfo();
+    final problem = cell.isEmpty ? '' : '${cell['problem'] ?? ''}';
+    if (problem != cellProblem) {
+      cellProblem = problem;
+      await publishState(online: channel != null);
+    }
+    return cell;
   }
 
   // The SMS plugin keeps a single status listener, so two SMS sent at once would get
@@ -292,6 +328,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
         'version': version,
         'model': model,
         'sims': await listSims(),
+        'cell': await checkCell(),
       }));
 
       // Heartbeat: lets the server know we are alive and detects dead sockets.
@@ -311,7 +348,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
           return;
         }
         try {
-          ch.sink.add(jsonEncode({'type': 'ping', ...await batteryInfo()}));
+          ch.sink.add(jsonEncode({'type': 'ping', ...await batteryInfo(), 'cell': await checkCell()}));
         } catch (_) {}
       });
 

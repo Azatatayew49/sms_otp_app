@@ -17,6 +17,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String _status = tr('Initializing…');
+  String _cell = ''; // the SIM's network problem, '' = fine
   bool _running = false;
   // From the server: the name an admin gave this phone and the admin's on/off switch.
   String _name = '';
@@ -84,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _enabled = data['enabled'] == true;
         _online = data['online'] == true;
         _sim = data['sim'] as String? ?? _sim;
+        _cell = data['cell'] as String? ?? '';
       });
     });
 
@@ -189,6 +191,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            if (_running && _cell.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.red.shade50,
+                child: ListTile(
+                  leading: const Icon(Icons.signal_cellular_connected_no_internet_0_bar, color: Colors.red, size: 32),
+                  title: Text(_cell, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  subtitle: Text(tr('SMS cannot be sent from this phone. Wi-Fi does not help: SMS need the mobile network. Staff see this too.')),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: _toggle,

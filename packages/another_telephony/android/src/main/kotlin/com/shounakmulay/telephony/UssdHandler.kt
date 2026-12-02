@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.telephony.ServiceState
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -18,6 +20,9 @@ import io.flutter.plugin.common.MethodChannel
  *  - sendUssd: runs a USSD code (e.g. a balance check) without the dialer and returns
  *    the network's text reply, on the SIM given as sub_id (else the SMS SIM).
  *  - listSims: the active SIMs as [{id, slot, name, carrier}] (needs READ_PHONE_STATE).
+ *  - cellular: can the SMS SIM (sub_id, else the default) reach the mobile network now?
+ *    {ok, problem: '' | airplane | no_sim | sim_locked | sim_error | no_service, signal, operator}.
+ *    Wi-Fi keeps the phone connected to the server even when the SIM can't send.
  * Registered on every engine, so it also works from a background service isolate.
  */
 class UssdHandler(private val context: Context) : MethodChannel.MethodCallHandler {
@@ -26,6 +31,7 @@ class UssdHandler(private val context: Context) : MethodChannel.MethodCallHandle
     when (call.method) {
       "sendUssd" -> sendUssd(call, result)
       "listSims" -> listSims(result)
+      "cellular" -> cellular(call, result)
       else -> result.notImplemented()
     }
   }
@@ -50,6 +56,49 @@ class UssdHandler(private val context: Context) : MethodChannel.MethodCallHandle
       result.success(sims)
     } catch (e: SecurityException) {
       result.error("PERMISSION", e.message ?: "Not allowed to read SIMs", null)
+    }
+  }
+
+  private fun cellular(call: MethodCall, result: MethodChannel.Result) {
+    try {
+      val airplane = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+      var tm = context.getSystemService(TelephonyManager::class.java)
+      if (tm == null) {
+        result.success(mapOf("ok" to false, "problem" to "sim_error"))
+        return
+      }
+      val chosen = call.argument<Int>("sub_id") ?: -1
+      val subId = if (chosen >= 0) chosen else SmsManager.getDefaultSmsSubscriptionId()
+      if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        tm = tm.createForSubscriptionId(subId)
+      }
+      val sim = tm.simState
+      // The registration state; some Android versions want location access for it,
+      // then the operator code (empty when not registered) stands in.
+      var service: Int? = null
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) service = tm.serviceState?.state
+      } catch (e: SecurityException) {
+      }
+      var signal: Int? = null
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) signal = tm.signalStrength?.level
+      } catch (e: Exception) {
+      }
+      val operator = tm.networkOperator ?: ""
+      val problem = when {
+        airplane -> "airplane"
+        sim == TelephonyManager.SIM_STATE_ABSENT -> "no_sim"
+        sim == TelephonyManager.SIM_STATE_PIN_REQUIRED || sim == TelephonyManager.SIM_STATE_PUK_REQUIRED ||
+          sim == TelephonyManager.SIM_STATE_NETWORK_LOCKED -> "sim_locked"
+        sim != TelephonyManager.SIM_STATE_READY -> "sim_error"
+        service != null && service != ServiceState.STATE_IN_SERVICE -> "no_service"
+        service == null && operator.isEmpty() -> "no_service"
+        else -> ""
+      }
+      result.success(mapOf("ok" to problem.isEmpty(), "problem" to problem, "signal" to signal, "operator" to operator))
+    } catch (e: Exception) {
+      result.error("CELLULAR", e.message ?: "Could not read the mobile network state", null)
     }
   }
 
