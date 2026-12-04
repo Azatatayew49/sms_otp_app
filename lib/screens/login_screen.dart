@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/brand.dart';
 import '../services/account.dart';
 import '../services/gateway_service.dart';
+import '../widgets/server_dialog.dart';
 import '../core/i18n.dart';
 
 /// Login and password come from an admin (staff app → More → SMS phone accounts).
@@ -106,7 +107,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                       : Text(tr('Sign in')),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
+                const ServerLink(),
               ]),
             ),
           ),

@@ -5,6 +5,8 @@ import '../core/brand.dart';
 import '../services/account.dart';
 import '../services/gateway_service.dart';
 import '../widgets/update_tile.dart';
+import '../core/server.dart';
+import '../widgets/server_dialog.dart';
 import '../core/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -34,6 +36,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _login = prefs.getString(kPrefLogin) ?? '';
       _name = prefs.getString(kPrefDeviceName) ?? '';
     });
+  }
+
+  /// Another server: this phone's sign-in is not valid there, so it signs out first.
+  Future<void> _changeServer() async {
+    final o = await showServerDialog(context, current: _url);
+    if (o == null) return;
+    await Account.signOut();
+    await Account.setServerUrl(o);
+    if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
   Future<void> _signOut() async {
@@ -82,6 +93,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           row(Icons.person_outline, tr('Signed in as'), _login),
           row(Icons.smartphone, tr('Phone name (set by an admin)'), _name),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.dns_outlined, color: Brand.textTertiary),
+            title: Text(tr('Server'), style: const TextStyle(fontSize: 12, color: Brand.textTertiary)),
+            subtitle: Text(Server.labelOf(_url),
+                style: const TextStyle(fontSize: 16, color: Brand.text, fontWeight: FontWeight.w600)),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: _changeServer,
+          ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _signOut,

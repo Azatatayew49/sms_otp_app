@@ -24,13 +24,18 @@ class Account {
 
   static Future<String> serverUrl() async => (await _prefs()).getString(kPrefUrl) ?? kDefaultUrl;
 
-  /// Phones set up before the domain existed saved the server's IP; move them to the
-  /// domain (the app no longer shows or asks for a server address).
+  /// Phones still on the old default (the domain) move to the new default (the IP);
+  /// a server someone chose under Server stays.
   static Future<void> migrateServerUrl() async {
     final prefs = await _prefs();
     final saved = prefs.getString(kPrefUrl);
-    if (saved != null && saved.contains('45.39.230.200')) await prefs.setString(kPrefUrl, kDefaultUrl);
+    if (saved != null && saved.replaceAll(RegExp(r'/+$'), '') == 'http://test.tmapps.biz') {
+      await prefs.setString(kPrefUrl, kDefaultUrl);
+    }
   }
+
+  /// The server to sign in to next (the sign-in screen's Server link).
+  static Future<void> setServerUrl(String url) async => (await _prefs()).setString(kPrefUrl, url);
 
   /// This install's stable id (the server knows the phone by it).
   static Future<String> deviceId(SharedPreferences prefs) async {
