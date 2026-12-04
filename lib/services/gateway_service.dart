@@ -12,7 +12,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 const _kPrefUrl = 'gateway_url';
 const _kPrefToken = 'gateway_token';
 // A fresh install talks to the production server without any setup.
-const kDefaultUrl = 'http://45.39.230.200';
+const kDefaultUrl = 'https://akulag.tmapps.biz';
 const _kPrefDeviceId = 'gateway_device_id';
 const kPrefDeviceName = 'gateway_device_name';
 const _notifChannelId = 'sms_gateway_service';

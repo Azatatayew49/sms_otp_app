@@ -88,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextField(
                 controller: _urlCtrl,
                 decoration: const InputDecoration(
-                  hintText: 'http://45.39.230.200',
+                  hintText: 'https://akulag.tmapps.biz',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -99,8 +99,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 spacing: 8,
                 children: [
                   ActionChip(
-                    label: const Text('45.39.230.200'),
-                    onPressed: () => _urlCtrl.text = 'http://45.39.230.200',
+                    label: const Text('akulag.tmapps.biz'),
+                    onPressed: () => _urlCtrl.text = 'https://akulag.tmapps.biz',
                   ),
                   ActionChip(
                     label: const Text('localhost:8000'),

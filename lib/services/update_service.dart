@@ -43,7 +43,7 @@ class UpdateCheckResult {
   final UpdateInfo? update;
 }
 
-/// [apiBase] is the API root, e.g. `http://45.39.230.200/api`; [app] is the
+/// [apiBase] is the API root, e.g. `https://akulag.tmapps.biz/api`; [app] is the
 /// release channel: staff, driver, rider or gateway. Uses a bare Dio: the
 /// endpoint is public and must not carry a login token or trigger a token refresh.
 Future<UpdateCheckResult> checkForUpdate({required String apiBase, required String app}) async {
