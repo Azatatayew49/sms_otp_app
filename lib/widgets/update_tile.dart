@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../services/update_service.dart';
+import '../core/i18n.dart';
 
 /// Settings block: installed version, "check for update", and — when the server has
 /// a newer build — a download-and-install button with progress. Identical in every
@@ -41,7 +42,7 @@ class _UpdateTileState extends State<UpdateTile> {
   String _describe(Object e) {
     if (e is DioException) {
       final code = e.response?.statusCode;
-      return code != null ? 'HTTP $code' : (e.message ?? e.type.name);
+      return code != null ? tr('HTTP {0}', [code]) : (e.message ?? e.type.name);
     }
     return e.toString();
   }
@@ -52,7 +53,7 @@ class _UpdateTileState extends State<UpdateTile> {
       final r = await checkForUpdate(apiBase: widget.apiBase(), app: widget.app);
       if (mounted) setState(() { _update = r.update; _upToDate = r.update == null; });
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not check: ${_describe(e)}');
+      if (mounted) setState(() => _error = tr('Could not check: {0}', [_describe(e)]));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -72,7 +73,7 @@ class _UpdateTileState extends State<UpdateTile> {
       );
     } catch (e) {
       if (!(e is DioException && CancelToken.isCancel(e))) {
-        messenger.showSnackBar(SnackBar(content: Text('Download failed: ${_describe(e)}')));
+        messenger.showSnackBar(SnackBar(content: Text(tr('Download failed: {0}', [_describe(e)]))));
       }
     } finally {
       if (mounted) setState(() { _downloading = false; _cancel = null; });
@@ -85,12 +86,12 @@ class _UpdateTileState extends State<UpdateTile> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       ListTile(
         leading: const Icon(Icons.system_update),
-        title: const Text('App version'),
+        title: Text(tr('App version')),
         subtitle: Text(_installed == null
             ? '…'
-            : _upToDate ? '$_installed · up to date' : _installed!),
+            : _upToDate ? tr('{0} · up to date', [_installed]) : _installed!),
         trailing: IconButton(
-          tooltip: 'Check for update',
+          tooltip: tr('Check for update'),
           onPressed: _checking || _downloading ? null : _check,
           icon: _checking
               ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -111,7 +112,7 @@ class _UpdateTileState extends State<UpdateTile> {
                 Expanded(child: LinearProgressIndicator(value: _progress > 0 ? _progress : null)),
                 IconButton(
                   icon: const Icon(Icons.stop_circle_outlined),
-                  tooltip: 'Stop download',
+                  tooltip: tr('Stop download'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _cancel?.cancel(),
                 ),
@@ -121,7 +122,7 @@ class _UpdateTileState extends State<UpdateTile> {
             FilledButton.icon(
               onPressed: _downloading ? null : () => _install(update),
               icon: const Icon(Icons.download),
-              label: Text('Download and install ${update.versionName}'),
+              label: Text(tr('Download and install {0}', [update.versionName])),
             ),
           ]),
         ),

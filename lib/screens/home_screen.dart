@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:telephony/telephony.dart';
+import 'package:another_telephony/telephony.dart';
+import '../core/brand.dart';
 import '../services/gateway_service.dart';
+import 'login_screen.dart';
+import '../services/account.dart';
+import '../widgets/update_popup.dart';
+import '../core/i18n.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -11,8 +16,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String _status = 'Initializing…';
+  String _status = tr('Initializing…');
+  String _cell = ''; // the SIM's network problem, '' = fine
   bool _running = false;
+  // From the server: the name an admin gave this phone and the admin's on/off switch.
+  String _name = '';
+  String _login = '';
+  bool _enabled = false;
+  bool _online = false;
+  String _sim = '';
   final List<Map<String, dynamic>> _log = [];
 
   @override
@@ -21,16 +33,23 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkPermissions();
     _listenService();
     _syncRunning();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askNameOnFirstRun());
+    _loadSaved();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final url = await Account.serverUrl();
+      if (mounted) maybeShowUpdatePopup(context, apiBase: '$url/api', app: 'gateway');
+    });
   }
 
-  /// A fresh install only needs a phone name; take the user straight to it.
-  Future<void> _askNameOnFirstRun() async {
+  Future<void> _loadSaved() async {
     final prefs = await SharedPreferences.getInstance();
-    if ((prefs.getString(kPrefDeviceName) ?? '').trim().isNotEmpty) return;
+    await prefs.reload();
     if (!mounted) return;
-    await Navigator.of(context).pushNamed('/settings');
-    if (_running) GatewayService.start();
+    setState(() {
+      _name = prefs.getString(kPrefDeviceName) ?? '';
+      _login = prefs.getString(kPrefLogin) ?? '';
+      _enabled = prefs.getBool(kPrefEnabled) ?? false;
+      _sim = prefs.getString(kPrefSimLabel) ?? '';
+    });
   }
 
   Future<void> _checkPermissions() async {
@@ -38,8 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final granted = await telephony.requestPhoneAndSmsPermissions ?? false;
     if (!granted && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('SMS permission is required to send messages.'),
+        SnackBar(
+          content: Text(tr('SMS permission is required to send messages.')),
           backgroundColor: Colors.red,
         ),
       );
@@ -59,6 +78,25 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
 
+    GatewayService.stateStream.listen((data) {
+      if (data == null || !mounted) return;
+      setState(() {
+        _name = data['name'] as String? ?? _name;
+        _enabled = data['enabled'] == true;
+        _online = data['online'] == true;
+        _sim = data['sim'] as String? ?? _sim;
+        _cell = data['cell'] as String? ?? '';
+      });
+    });
+
+    GatewayService.signedOutStream.listen((data) {
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => LoginScreen(message: data?['message'] as String?)),
+        (_) => false,
+      );
+    });
+
     GatewayService.smsSentStream.listen((data) {
       if (data == null) return;
       if (mounted) {
@@ -75,13 +113,14 @@ class _HomeScreenState extends State<HomeScreen> {
       await GatewayService.stop();
       setState(() {
         _running = false;
-        _status = 'Stopped.';
+        _online = false;
+        _status = tr('Stopped.');
       });
     } else {
       await GatewayService.start();
       setState(() {
         _running = true;
-        _status = 'Starting…';
+        _status = tr('Starting…');
       });
     }
   }
@@ -92,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('SMS OTP Gateway'),
+        title: Text(tr('Ak Ulag SMS Gateway')),
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
         actions: [
@@ -100,8 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.settings),
             onPressed: () async {
               await Navigator.of(context).pushNamed('/settings');
-              // Reconnect after settings change
-              if (_running) GatewayService.start();
+              _loadSaved();
             },
           ),
         ],
@@ -111,6 +149,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _SwitchCard(name: _name, login: _login, enabled: _enabled, online: _running && _online, sim: _sim),
+            const SizedBox(height: 12),
             // Status card
             Card(
               color: _running ? Colors.green.shade50 : Colors.grey.shade100,
@@ -129,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _running ? 'Gateway Running' : 'Gateway Stopped',
+                            _running ? tr('Gateway Running') : tr('Gateway Stopped'),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: _running
@@ -151,11 +191,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            if (_running && _cell.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.red.shade50,
+                child: ListTile(
+                  leading: const Icon(Icons.signal_cellular_connected_no_internet_0_bar, color: Colors.red, size: 32),
+                  title: Text(_cell, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  subtitle: Text(tr('SMS cannot be sent from this phone. Wi-Fi does not help: SMS need the mobile network. Staff see this too.')),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: _toggle,
               icon: Icon(_running ? Icons.stop : Icons.play_arrow),
-              label: Text(_running ? 'Stop Gateway' : 'Start Gateway'),
+              label: Text(_running ? tr('Stop Gateway') : tr('Start Gateway')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _running ? Colors.red : Colors.green,
                 foregroundColor: Colors.white,
@@ -164,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'SMS Log',
+              tr('SMS Log'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const Divider(),
@@ -172,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _log.isEmpty
                   ? Center(
                       child: Text(
-                        'No SMS sent yet.',
+                        tr('No SMS sent yet.'),
                         style: TextStyle(color: Colors.grey.shade500),
                       ),
                     )
@@ -205,6 +256,70 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// What the admin decided: is this phone turned on to send login codes?
+class _SwitchCard extends StatelessWidget {
+  final String name;
+  final String login;
+  final bool enabled;
+  final bool online;
+  final String sim;
+  const _SwitchCard(
+      {required this.name, required this.login, required this.enabled, required this.online, required this.sim});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = enabled ? Brand.success : Brand.textTertiary;
+    return Card(
+      color: enabled ? Brand.success.withValues(alpha: 0.08) : Colors.grey.shade100,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.smartphone, color: Brand.textTertiary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(name.isEmpty ? tr('This phone') : name,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+              child: Text(enabled ? 'ON' : 'OFF',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            enabled ? tr('Turned on by an admin: this phone sends login codes.')
+                    : tr('Turned off by an admin: no login codes are sent from this phone until an admin turns it on.'),
+            style: TextStyle(color: enabled ? Brand.success : Brand.textSecondary),
+          ),
+          if (sim.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(children: [
+              const Icon(Icons.sim_card_outlined, size: 16, color: Brand.textTertiary),
+              const SizedBox(width: 4),
+              Text(tr('Sends from: {0} (chosen by an admin)', [sim]),
+                  style: const TextStyle(fontSize: 12, color: Brand.textSecondary)),
+            ]),
+          ],
+          const SizedBox(height: 4),
+          Text(
+            '${login.isEmpty ? '' : 'Signed in as $login · '}${online ? 'connected' : 'not connected'}'
+            '${enabled || !online ? '' : ' · waiting for an admin'}',
+            style: const TextStyle(fontSize: 12, color: Brand.textTertiary),
+          ),
+        ]),
       ),
     );
   }

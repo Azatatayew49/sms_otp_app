@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/gateway_service.dart' show kDefaultUrl;
-import '../widgets/update_tile.dart';
 
-const _kPrefUrl = 'gateway_url';
-const _kPrefName = 'gateway_device_name';
+import '../core/brand.dart';
+import '../services/account.dart';
+import '../services/gateway_service.dart';
+import '../widgets/update_tile.dart';
+import '../core/server.dart';
+import '../widgets/server_dialog.dart';
+import '../core/i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -14,8 +17,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _urlCtrl = TextEditingController();
-  final _nameCtrl = TextEditingController();
+  String _url = kDefaultUrl;
+  String _login = '';
+  String _name = '';
 
   @override
   void initState() {
@@ -25,109 +29,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    _urlCtrl.text = prefs.getString(_kPrefUrl) ?? kDefaultUrl;
-    _nameCtrl.text = prefs.getString(_kPrefName) ?? '';
+    await prefs.reload();
+    if (!mounted) return;
+    setState(() {
+      _url = prefs.getString(kPrefUrl) ?? kDefaultUrl;
+      _login = prefs.getString(kPrefLogin) ?? '';
+      _name = prefs.getString(kPrefDeviceName) ?? '';
+    });
   }
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kPrefUrl, _urlCtrl.text.trim());
-    await prefs.setString(_kPrefName, _nameCtrl.text.trim());
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Settings saved.')),
-      );
-    }
+  /// Another server: this phone's sign-in is not valid there, so it signs out first.
+  Future<void> _changeServer() async {
+    final o = await showServerDialog(context, current: _url);
+    if (o == null) return;
+    await Account.signOut();
+    await Account.setServerUrl(o);
+    if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
-  @override
-  void dispose() {
-    _urlCtrl.dispose();
-    _nameCtrl.dispose();
-    super.dispose();
+  Future<void> _signOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Sign out?')),
+        content: Text(tr('This phone stops sending login codes until someone signs in again.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Sign out'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await Account.signOut();
+    if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
+    Widget row(IconData icon, String label, String value) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon, color: Brand.textTertiary),
+          title: Text(label, style: const TextStyle(fontSize: 12, color: Brand.textTertiary)),
+          subtitle: Text(value.isEmpty ? '—' : value,
+              style: const TextStyle(fontSize: 16, color: Brand.text, fontWeight: FontWeight.w600)),
+        );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(tr('Settings')),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Phone name',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  hintText: "e.g. Azat's phone",
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Must be unique. Admins see this name in the staff app.',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Backend URL',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              TextField(
-                controller: _urlCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'https://akulag.tmapps.biz',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  ActionChip(
-                    label: const Text('akulag.tmapps.biz'),
-                    onPressed: () => _urlCtrl.text = 'https://akulag.tmapps.biz',
-                  ),
-                  ActionChip(
-                    label: const Text('localhost:8000'),
-                    onPressed: () => _urlCtrl.text = 'http://localhost:8000',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'New phones wait for an admin to approve them in the staff app.',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
-              const SizedBox(height: 28),
-              ElevatedButton(
-                onPressed: _save,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                child: const Text('Save & Reconnect'),
-              ),
-              const Divider(height: 40),
-              // The gateway URL is the server root; the release API lives under /api.
-              UpdateTile(
-                  apiBase: () => '${_urlCtrl.text.trim()}/api', app: 'gateway'),
-            ],
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(children: [
+              const Icon(Icons.translate),
+              const SizedBox(width: 16),
+              Expanded(child: Text(tr('Language'))),
+              const LanguageSwitch(compact: true),
+            ]),
           ),
-        ),
+          row(Icons.person_outline, tr('Signed in as'), _login),
+          row(Icons.smartphone, tr('Phone name (set by an admin)'), _name),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.dns_outlined, color: Brand.textTertiary),
+            title: Text(tr('Server'), style: const TextStyle(fontSize: 12, color: Brand.textTertiary)),
+            subtitle: Text(Server.labelOf(_url),
+                style: const TextStyle(fontSize: 16, color: Brand.text, fontWeight: FontWeight.w600)),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: _changeServer,
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _signOut,
+            icon: const Icon(Icons.logout),
+            label: Text(tr('Sign out')),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Brand.error,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          const Divider(height: 40),
+          // The gateway URL is the server root; the release API lives under /api.
+          UpdateTile(apiBase: () => '$_url/api', app: 'gateway'),
+        ]),
       ),
     );
   }

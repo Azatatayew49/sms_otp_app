@@ -5,6 +5,8 @@
     <!-- SMS sending -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Balance check: runs a USSD code (*0800#) without opening the dialer -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
 
     <!-- Network -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -16,10 +18,15 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- The SMS plugin asks for location, which this app never uses; an unused
+         sensitive permission makes Play Protect more likely to flag the app. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+
     <application
-        android:label="SMS OTP Gateway"
+        android:label="Ak Ulag SMS Gateway"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
