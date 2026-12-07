@@ -15,23 +15,18 @@ Future<String?> showServerDialog(BuildContext context, {required String current}
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, setD) {
       Future<void> save() async {
-        final o = Server.normalize(ctrl.text);
-        if (o == null) {
+        if (Server.normalize(ctrl.text) == null) {
           setD(() => error = tr('Write an IP address or a domain, e.g. 45.39.230.200'));
           return;
         }
-        if (o == current) {
-          Navigator.pop(c);
-          return;
-        }
         setD(() { busy = true; error = null; });
-        final problem = await Server.check(o);
+        final (o, problem) = await Server.resolve(ctrl.text);
         if (!c.mounted) return;
-        if (problem != null) {
+        if (o == null) {
           setD(() { busy = false; error = problem; });
           return;
         }
-        Navigator.pop(c, o);
+        Navigator.pop(c, o == current ? null : o);
       }
 
       return AlertDialog(

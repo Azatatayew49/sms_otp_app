@@ -31,6 +31,21 @@ class Server {
     return '${u.scheme}://${u.host}${u.hasPort ? ':${u.port}' : ''}';
   }
 
+  /// The server to use for what someone typed: with no "http(s)://", https is tried
+  /// first (a domain with a certificate), then plain http (e.g. a bare IP).
+  /// Returns (origin, null) when an Ak Ulag server answers, else (null, why not).
+  static Future<(String?, String?)> resolve(String input) async {
+    final o = normalize(input);
+    if (o == null) return (null, tr('Write an IP address or a domain, e.g. 45.39.230.200'));
+    final tries = input.contains('://') ? [o] : [o.replaceFirst('http://', 'https://'), o];
+    String? problem;
+    for (final t in tries) {
+      problem = await check(t);
+      if (problem == null) return (t, null);
+    }
+    return (null, problem);
+  }
+
   /// Null when an Ak Ulag server answers at [o], else why not.
   static Future<String?> check(String o) async {
     try {
