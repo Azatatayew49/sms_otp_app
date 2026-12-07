@@ -2,12 +2,15 @@ import 'package:dio/dio.dart';
 
 import 'i18n.dart';
 
-/// Which Ak Ulag server the app talks to: 45.39.230.200 unless changed (menu or
+/// Which Ak Ulag server the app talks to: https://test.tmapps.biz unless changed (menu or
 /// sign-in screen → Server). An IP or a domain, optionally with http(s):// and a port.
 class Server {
   Server._();
 
-  static const defaultOrigin = 'http://45.39.230.200';
+  static const defaultOrigin = 'https://test.tmapps.biz';
+
+  /// Earlier defaults: phones still on them move to [defaultOrigin].
+  static const oldDefaults = ['http://45.39.230.200', 'http://test.tmapps.biz'];
   static String origin = defaultOrigin;
 
   static String get host => Uri.parse(origin).host;

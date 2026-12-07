@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'gateway_service.dart';
 import '../core/i18n.dart';
+import '../core/server.dart';
 
 /// Sign-in with a login and password an admin created in the staff app. The token
 /// stays valid until this phone signs out (or an admin removes the account).
@@ -24,14 +25,12 @@ class Account {
 
   static Future<String> serverUrl() async => (await _prefs()).getString(kPrefUrl) ?? kDefaultUrl;
 
-  /// Phones still on the old default (the domain) move to the new default (the IP);
-  /// a server someone chose under Server stays.
+  /// Phones still on an earlier default (the IP or the plain-http domain) move to
+  /// the new default (https); a server someone chose under Server stays.
   static Future<void> migrateServerUrl() async {
     final prefs = await _prefs();
-    final saved = prefs.getString(kPrefUrl);
-    if (saved != null && saved.replaceAll(RegExp(r'/+$'), '') == 'http://test.tmapps.biz') {
-      await prefs.setString(kPrefUrl, kDefaultUrl);
-    }
+    final saved = prefs.getString(kPrefUrl)?.replaceAll(RegExp(r'/+$'), '');
+    if (saved != null && Server.oldDefaults.contains(saved)) await prefs.setString(kPrefUrl, kDefaultUrl);
   }
 
   /// The server to sign in to next (the sign-in screen's Server link).
