@@ -365,14 +365,16 @@ class _SwitchCard extends StatelessWidget {
             Row(children: [
               const Icon(Icons.sim_card_outlined, size: 16, color: Brand.textTertiary),
               const SizedBox(width: 4),
-              Text(tr('Sends from: {0} (chosen by an admin)', [sim]),
-                  style: const TextStyle(fontSize: 12, color: Brand.textSecondary)),
+              Expanded(
+                child: Text(tr('Sends from: {0} (chosen by an admin)', [sim]),
+                    style: const TextStyle(fontSize: 12, color: Brand.textSecondary)),
+              ),
             ]),
           ],
           const SizedBox(height: 4),
           Text(
-            '${login.isEmpty ? '' : 'Signed in as $login · '}${online ? 'connected' : 'not connected'}'
-            '${enabled || !online ? '' : ' · waiting for an admin'}',
+            '${login.isEmpty ? '' : '${tr('Signed in as {0}', [login])} · '}${online ? tr('connected') : tr('not connected')}'
+            '${enabled || !online ? '' : ' · ${tr('waiting for an admin')}'}',
             style: const TextStyle(fontSize: 12, color: Brand.textTertiary),
           ),
         ]),
