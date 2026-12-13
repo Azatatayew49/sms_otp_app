@@ -722,6 +722,8 @@ const Map<String, List<String>> kTr = {
   'Drivers waiting for approval': ['Tassyklanmaga garaşýan sürüjiler', 'Водители, ожидающие подтверждения'],
   '{0} new driver(s) waiting for approval. Tap to check and approve.': ['{0} täze sürüji tassyklanmaga garaşýar. Barlamak we tassyklamak üçin basyň.', 'Новых водителей ждут подтверждения: {0}. Нажмите, чтобы проверить и подтвердить.'],
   'never': ['hiç haçan', 'никогда'],
+  'Battery saving may put this gateway to sleep when the phone sits unused, and SMS will stop going out. Allow the app to run without battery restrictions.': ['Telefon ulanylman durup galanda batareýa tygşytlamasy bu şlýuzy uka goýup biler we SMS-ler gitmez. Programmanyň batareýa çäklendirmesiz işlemegine rugsat beriň.', 'Экономия батареи может усыпить шлюз, когда телефон не используется, и SMS перестанут уходить. Разрешите приложению работать без ограничений батареи.'],
+  'Allow': ['Rugsat ber', 'Разрешить'],
   'Keep the gateway awake': ['Şlýuzy oýaw saklaň', 'Не давайте шлюзу засыпать'],
   'When the phone sits unused, Android puts this app to sleep and SMS stop going out. Choose "Allow" on the next screen so the gateway stays connected.': ['Telefon ulanylman durup galanda, Android bu programmany uky režimine goýýar we SMS-ler gitmeýär. Şlýuz birleşik galar ýaly indiki ekranda «Rugsat ber» saýlaň.', 'Если телефон долго не используется, Android усыпляет приложение, и SMS перестают уходить. На следующем экране выберите «Разрешить», чтобы шлюз оставался на связи.'],
   'Continue': ['Dowam et', 'Продолжить'],

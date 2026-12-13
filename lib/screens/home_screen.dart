@@ -16,7 +16,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  bool _exempt = true; // false: Android may put the gateway to sleep (banner shown)
   String _status = tr('Initializing…');
   String _cell = ''; // the SIM's network problem, '' = fine
   bool _running = false;
@@ -31,12 +32,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkPermissions();
     _listenService();
     _syncRunning();
     _loadSaved();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      _askBatteryExemption();
+      _checkExemption();
       final url = await Account.serverUrl();
       if (mounted) maybeShowUpdatePopup(context, apiBase: '$url/api', app: 'gateway');
     });
@@ -68,22 +70,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Android puts an idle phone's apps to sleep (the gateway then stops answering).
-  /// Being left out of battery optimisation is what keeps it connected.
-  Future<void> _askBatteryExemption() async {
-    if (await GatewayPower.isExempt() || !mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        icon: const Icon(Icons.battery_charging_full, size: 36),
-        title: Text(tr('Keep the gateway awake')),
-        content: Text(tr('When the phone sits unused, Android puts this app to sleep and SMS stop going out. Choose "Allow" on the next screen so the gateway stays connected.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Later'))),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Continue'))),
-        ],
-      ),
-    );
-    if (ok == true) await GatewayPower.requestExemption();
+  /// Being left out of battery optimisation prevents it; the banner stays until then.
+  Future<void> _checkExemption() async {
+    final ok = await GatewayPower.isExempt();
+    if (mounted && ok != _exempt) setState(() => _exempt = ok);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the system's battery screen: check again.
+    if (state == AppLifecycleState.resumed) _checkExemption();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _syncRunning() async {
@@ -170,6 +172,39 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!_exempt) ...[
+              Card(
+                color: const Color(0xFFFFF3C4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFFF2B600)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.battery_alert, color: Color(0xFF8A6100)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr('Battery saving may put this gateway to sleep when the phone sits unused, and SMS will stop going out. Allow the app to run without battery restrictions.'),
+                          style: const TextStyle(color: Color(0xFF5C4100), fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        onPressed: () => GatewayPower.requestExemption(),
+                        child: Text(tr('Allow')),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             _SwitchCard(name: _name, login: _login, enabled: _enabled, online: _running && _online, sim: _sim),
             const SizedBox(height: 12),
             // Status card
