@@ -1,0 +1,19 @@
+name: gateway_power
+description: Wake and Wi-Fi locks and the battery-optimisation exemption for the SMS gateway.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: tm.ak_ulag.gateway_power
+        pluginClass: GatewayPowerPlugin

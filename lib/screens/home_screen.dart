@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:another_telephony/telephony.dart';
+import 'package:gateway_power/gateway_power.dart';
 import '../core/brand.dart';
 import '../services/gateway_service.dart';
 import 'login_screen.dart';
@@ -35,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _syncRunning();
     _loadSaved();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _askBatteryExemption();
       final url = await Account.serverUrl();
       if (mounted) maybeShowUpdatePopup(context, apiBase: '$url/api', app: 'gateway');
     });
@@ -63,6 +65,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
+  }
+
+  /// Android puts an idle phone's apps to sleep (the gateway then stops answering).
+  /// Being left out of battery optimisation is what keeps it connected.
+  Future<void> _askBatteryExemption() async {
+    if (await GatewayPower.isExempt() || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.battery_charging_full, size: 36),
+        title: Text(tr('Keep the gateway awake')),
+        content: Text(tr('When the phone sits unused, Android puts this app to sleep and SMS stop going out. Choose "Allow" on the next screen so the gateway stays connected.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Later'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Continue'))),
+        ],
+      ),
+    );
+    if (ok == true) await GatewayPower.requestExemption();
   }
 
   Future<void> _syncRunning() async {

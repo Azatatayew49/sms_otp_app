@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:another_telephony/telephony.dart';
+import 'package:gateway_power/gateway_power.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'account.dart';
@@ -43,6 +44,10 @@ Future<void> onServiceStart(ServiceInstance service) async {
   await Lang.load();
 
   final prefs = await SharedPreferences.getInstance();
+
+  // An idle phone otherwise puts the connection to sleep: hold the CPU and Wi-Fi awake
+  // for as long as the gateway runs (released when it stops).
+  await GatewayPower.acquire();
 
   // Show persistent foreground notification
   if (service is AndroidServiceInstance) {
@@ -120,6 +125,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
     await prefs.remove(kPrefEnabled);
     service.invoke('signed_out', {'message': message});
     await updateNotif(message);
+    await GatewayPower.release();
     service.stopSelf();
   }
 
@@ -435,6 +441,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
     heartbeatTimer?.cancel();
     balanceTimer?.cancel();
     channel?.sink.close();
+    GatewayPower.release();
     service.stopSelf();
   });
 
