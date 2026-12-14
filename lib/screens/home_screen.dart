@@ -17,7 +17,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  bool _exempt = true; // false: Android may put the gateway to sleep (banner shown)
+  // Phone settings that let the system put the gateway to sleep; each one wrong shows a line in the banner.
+  bool _exempt = true; // battery optimisation off for this app
+  bool _revokeOk = true; // "Pause app activity if unused" off
+  int _autostart = -1; // Xiaomi Autostart: 1 on, 0 off, -1 unknown
   String _status = tr('Initializing…');
   String _cell = ''; // the SIM's network problem, '' = fine
   bool _running = false;
@@ -73,8 +76,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Being left out of battery optimisation prevents it; the banner stays until then.
   Future<void> _checkExemption() async {
     final ok = await GatewayPower.isExempt();
-    if (mounted && ok != _exempt) setState(() => _exempt = ok);
+    final revoke = await GatewayPower.autoRevokeExempt();
+    final auto = await GatewayPower.autostartState();
+    if (mounted && (ok != _exempt || revoke != _revokeOk || auto != _autostart)) {
+      setState(() {
+        _exempt = ok;
+        _revokeOk = revoke;
+        _autostart = auto;
+      });
+    }
   }
+
+  Widget _fixRow(String text, Future<void> Function() open) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          const Text('•  ', style: TextStyle(color: Color(0xFF5C4100))),
+          Expanded(child: Text(text, style: const TextStyle(color: Color(0xFF5C4100)))),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: open,
+            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+            child: Text(tr('Open')),
+          ),
+        ]),
+      );
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -172,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_exempt) ...[
+            if (!_exempt || !_revokeOk || _autostart == 0) ...[
               Card(
                 color: const Color(0xFFFFF3C4),
                 shape: RoundedRectangleBorder(
@@ -181,25 +206,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
                       const Icon(Icons.battery_alert, color: Color(0xFF8A6100)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          tr('Battery saving may put this gateway to sleep when the phone sits unused, and SMS will stop going out. Allow the app to run without battery restrictions.'),
-                          style: const TextStyle(color: Color(0xFF5C4100), fontWeight: FontWeight.w600),
+                          tr('The phone may put this gateway to sleep and SMS will stop going out. Fix:'),
+                          style: const TextStyle(color: Color(0xFF5C4100), fontWeight: FontWeight.w700),
                         ),
                       ),
                     ]),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        onPressed: () => GatewayPower.requestExemption(),
-                        child: Text(tr('Allow')),
-                      ),
-                    ),
+                    if (!_exempt)
+                      _fixRow(tr('Battery saving is limiting the app'), GatewayPower.requestExemption),
+                    if (!_revokeOk)
+                      _fixRow(tr('"Pause app activity if unused" is on: turn it off'), GatewayPower.openAutoRevoke),
+                    if (_autostart == 0)
+                      _fixRow(tr('Autostart is off: turn it on'), GatewayPower.openAutostart),
                   ]),
                 ),
               ),

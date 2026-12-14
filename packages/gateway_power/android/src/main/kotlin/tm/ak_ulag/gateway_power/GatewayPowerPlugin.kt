@@ -43,6 +43,13 @@ class GatewayPowerPlugin : FlutterPlugin, MethodCallHandler {
                     result.success(pm.isIgnoringBatteryOptimizations(context.packageName))
                 }
                 "requestExemption" -> { requestExemption(); result.success(true) }
+                // "Pause app activity if unused": true when the system leaves this app alone.
+                "autoRevokeExempt" -> result.success(
+                    if (Build.VERSION.SDK_INT >= 30) context.packageManager.isAutoRevokeWhitelisted else true)
+                "openAutoRevoke" -> { openAutoRevoke(); result.success(true) }
+                // Xiaomi "Autostart": 1 allowed, 0 off, -1 can't tell (other brands).
+                "autostartState" -> result.success(autostartState())
+                "openAutostart" -> { openAutostart(); result.success(true) }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
@@ -63,6 +70,36 @@ class GatewayPowerPlugin : FlutterPlugin, MethodCallHandler {
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+    }
+
+    private fun launch(intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    } catch (e: Exception) { false }
+
+    private fun appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData(Uri.parse("package:" + context.packageName))
+
+    private fun openAutoRevoke() {
+        if (Build.VERSION.SDK_INT >= 30 &&
+            launch(Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS).setData(Uri.parse("package:" + context.packageName)))) return
+        launch(appDetails())
+    }
+
+    /** MIUI/HyperOS keep the Autostart switch as app-op 10008; other phones answer -1. */
+    private fun autostartState(): Int {
+        if (!Build.MANUFACTURER.equals("xiaomi", true) && !Build.MANUFACTURER.equals("redmi", true) &&
+            !Build.MANUFACTURER.equals("poco", true)) return -1
+        return try {
+            val ops = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            val m = ops.javaClass.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+            val r = m.invoke(ops, 10008, android.os.Process.myUid(), context.packageName) as Int
+            if (r == 0) 1 else 0
+        } catch (e: Exception) { -1 }
+    }
+
+    private fun openAutostart() {
+        val xiaomi = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        if (!launch(xiaomi)) launch(appDetails())
     }
 
     companion object {
