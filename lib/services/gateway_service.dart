@@ -48,6 +48,8 @@ Future<void> onServiceStart(ServiceInstance service) async {
   // An idle phone otherwise puts the connection to sleep: hold the CPU and Wi-Fi awake
   // for as long as the gateway runs (released when it stops).
   await GatewayPower.acquire();
+  // When this service process started: the server tells a reconnect from a restart by it.
+  final startedMs = DateTime.now().millisecondsSinceEpoch;
 
   // Show persistent foreground notification
   if (service is AndroidServiceInstance) {
@@ -330,6 +332,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
       ch.sink.add(jsonEncode({
         ...await batteryInfo(),
         'type': 'hello',
+        'service_started_ms': startedMs,
         'can_send': capable,
         'version': version,
         'model': model,
