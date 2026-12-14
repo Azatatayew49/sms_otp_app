@@ -19,7 +19,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Phone settings that let the system put the gateway to sleep; each one wrong shows a line in the banner.
   bool _exempt = true; // battery optimisation off for this app
-  bool _revokeOk = true; // "Pause app activity if unused" off
   int _autostart = -1; // Xiaomi Autostart: 1 on, 0 off, -1 unknown
   String _status = tr('Initializing…');
   String _cell = ''; // the SIM's network problem, '' = fine
@@ -76,12 +75,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Being left out of battery optimisation prevents it; the banner stays until then.
   Future<void> _checkExemption() async {
     final ok = await GatewayPower.isExempt();
-    final revoke = await GatewayPower.autoRevokeExempt();
     final auto = await GatewayPower.autostartState();
-    if (mounted && (ok != _exempt || revoke != _revokeOk || auto != _autostart)) {
+    if (mounted && (ok != _exempt || auto != _autostart)) {
       setState(() {
         _exempt = ok;
-        _revokeOk = revoke;
         _autostart = auto;
       });
     }
@@ -197,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_exempt || !_revokeOk || _autostart == 0) ...[
+            if (!_exempt || _autostart == 0) ...[
               Card(
                 color: const Color(0xFFFFF3C4),
                 shape: RoundedRectangleBorder(
@@ -219,8 +216,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ]),
                     if (!_exempt)
                       _fixRow(tr('Battery saving is limiting the app'), GatewayPower.requestExemption),
-                    if (!_revokeOk)
-                      _fixRow(tr('"Pause app activity if unused" is on: turn it off'), GatewayPower.openAutoRevoke),
                     if (_autostart == 0)
                       _fixRow(tr('Autostart is off: turn it on'), GatewayPower.openAutostart),
                   ]),
