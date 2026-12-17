@@ -25,7 +25,7 @@ class SmsOtpApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: tr('Ak Ulag SMS Gateway'),
+      title: tr('Ak Ulag SMS'),
       debugShowCheckedModeBanner: false,
       theme: buildBrandTheme(),
       locale: Lang.locale,

@@ -12,7 +12,7 @@ class Brand {
   static const amber = Color(0xFFEEAE0E);
 
   /// Amber for TEXT and thin icons on white (the bright amber is too pale to read).
-  static const amberText = Color(0xFF9A6700);
+  static const amberText = Color(0xFF7A5200);
 
   static const amberTint = Color(0xFFFFF8E1); // selected card / pale highlight
   static const amberLine = Color(0xFFFFE082); // card outline
@@ -22,9 +22,9 @@ class Brand {
   static const warning = Color(0xFFFB8C00);
   static const error = Color(0xFFF44336);
 
-  static const text = Color(0xFF212121); // ContentPrimary
-  static const textSecondary = Color(0xFF424242);
-  static const textTertiary = Color(0xFF616161);
+  static const text = Color(0xFF141414); // ContentPrimary
+  static const textSecondary = Color(0xFF333333);
+  static const textTertiary = Color(0xFF4A4A4A);
   static const disabled = Color(0xFFBDBDBD);
   static const line = Color(0xFFE0E0E0);
   static const background = Colors.white;
@@ -125,7 +125,7 @@ ThemeData buildBrandTheme() {
       fillColor: Colors.white,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      hintStyle: const TextStyle(color: Brand.disabled, fontSize: 13),
+      hintStyle: const TextStyle(color: Color(0xFF757575), fontSize: 13),
       labelStyle: const TextStyle(color: Brand.textTertiary, fontSize: 13),
       floatingLabelStyle: const TextStyle(color: Brand.amberText),
       border: border(Brand.line),

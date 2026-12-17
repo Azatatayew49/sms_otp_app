@@ -69,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Align(alignment: Alignment.topRight, child: LanguageSwitch(compact: true)),
                 const Icon(Icons.sms_outlined, size: 56, color: Brand.amber),
                 const SizedBox(height: 12),
-                Text(tr('Ak Ulag SMS Gateway'),
+                Text(tr('Ak Ulag SMS'),
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Text(tr('Sign in with the login an admin gave you.'),
